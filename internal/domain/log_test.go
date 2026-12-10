@@ -192,7 +192,7 @@ func TestKnownLogSourcesAreTheDeclaredVocabulary(t *testing.T) {
 		LogSourceServer, LogSourceConfig, LogSourceDirwatch, LogSourceDownstream, LogSourceDelayer,
 		LogSourceIngest, LogSourceLogin, LogSourceAccess, LogSourceLivefeed, LogSourceFFmpeg,
 		LogSourceUpload, LogSourcePrune, LogSourceLogs, LogSourceDatabase, LogSourceAdmin, LogSourceMcp,
-		LogSourceMaintenance,
+		LogSourceMaintenance, LogSourceAudio,
 		LogSourceCalls, LogSourceLegacy,
 	}
 
@@ -218,7 +218,7 @@ func TestEveryLogSourceSaysWhetherAWriterWritesIt(t *testing.T) {
 		LogSourceServer, LogSourceConfig, LogSourceDirwatch, LogSourceDownstream, LogSourceDelayer,
 		LogSourceIngest, LogSourceLogin, LogSourceAccess, LogSourceLivefeed, LogSourceFFmpeg,
 		LogSourceUpload, LogSourcePrune, LogSourceLogs, LogSourceDatabase, LogSourceAdmin, LogSourceMcp,
-		LogSourceMaintenance,
+		LogSourceMaintenance, LogSourceAudio,
 	}
 
 	// calls is the name this feature found rather than the one it designed: the legacy server's call

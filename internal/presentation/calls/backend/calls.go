@@ -19,6 +19,7 @@ package backend
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -194,7 +195,58 @@ func (calls *Calls) Audio(w http.ResponseWriter, r *http.Request) {
 	// The scope is checked above, before a single byte is read: the recording is the most
 	// exfiltratable thing this surface carries, and a caller who may not see a call must not be
 	// able to measure how big its recording is.
-	http.ServeContent(w, r, call.AudioFilename, call.Timestamp, bytes.NewReader(call.Audio))
+	counted := &countingWriter{ResponseWriter: w}
+
+	http.ServeContent(counted, r, call.AudioFilename, call.Timestamp, bytes.NewReader(call.Audio))
+
+	calls.reportFetch(r, who, call, counted.sent)
+}
+
+// countingWriter counts the bytes of a recording that were written to the caller, which is what
+// the entry about the fetch reports: a range request is answered with a slice, and the entry says
+// how much left, not how big the recording is.
+type countingWriter struct {
+	http.ResponseWriter
+
+	sent int64
+}
+
+func (w *countingWriter) Write(p []byte) (int, error) {
+	n, err := w.ResponseWriter.Write(p)
+
+	w.sent += int64(n)
+
+	return n, err
+}
+
+// reportFetch files one recording that left through this surface: the call, how much was sent,
+// the address, and the access code the request carried. An answer that carried none of the
+// recording — a HEAD request, or a caller whose copy is still current — is not a fetch and files
+// nothing.
+func (calls *Calls) reportFetch(r *http.Request, who caller, call domain.Call, sent int64) {
+	if calls.logs == nil || sent <= 0 {
+		return
+	}
+
+	fetch := domain.AudioFetch{
+		CallID:  call.ID,
+		Bytes:   sent,
+		Address: httpaddr.Address(r, calls.trusted),
+		Path:    domain.AudioFetchWebAPI,
+	}
+
+	if who.Scoped {
+		fetch.Ident = who.Access.Ident
+	}
+
+	// The recording has been sent by now, and a caller that hangs up the moment it has it ends
+	// the request: the entry is not cancelled with it.
+	_ = calls.logs.AppendLog(context.Background(), domain.LogEntry{
+		DateTime: calls.clock.Now(),
+		Level:    domain.LogLevelInfo,
+		Source:   domain.LogSourceAudio,
+		Message:  fetch.LogMessage(),
+	})
 }
 
 // who decides who is asking: the administrator credential is checked first, then a listener

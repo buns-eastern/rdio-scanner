@@ -25,6 +25,7 @@ export const LOG_SOURCES = [
   ['admin', 'Administration'],
   ['mcp', 'Assistant surface'],
   ['maintenance', 'Maintenance'],
+  ['audio', 'Audio fetches'],
   ['calls', 'Calls'],
   ['legacy', 'From the previous server'],
 ];

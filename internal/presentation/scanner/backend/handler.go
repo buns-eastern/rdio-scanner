@@ -255,7 +255,43 @@ func (handler *Handler) fetchCall(ctx context.Context, clientID string, frame Me
 		Flag:    frame.Flag,
 	})
 
+	handler.logFetch(clientID, call, frame.Flag)
+
 	return nil
+}
+
+// logFetch files one recording a listener took out of the call history: the call, how much was
+// sent, the address, and the access code. It is filed under its own part of the log view, apart
+// from the joins and departures, so that a history being pulled in bulk is found by one filter.
+// A call pushed to a listener as it is recorded never comes through here.
+func (handler *Handler) logFetch(clientID string, call domain.Call, flag any) {
+	if handler.logs == nil {
+		return
+	}
+
+	fetch := domain.AudioFetch{
+		CallID:  call.ID,
+		Bytes:   int64(len(call.Audio)),
+		Address: handler.hub.RemoteAddrOf(clientID),
+		Path:    domain.AudioFetchLiveConnection,
+	}
+
+	if access, ok := handler.hub.AccessOf(clientID); ok {
+		fetch.Ident = access.Ident
+	}
+
+	if purpose, ok := flag.(string); ok {
+		fetch.Purpose = purpose
+	}
+
+	// The fetch has been answered already, so the entry belongs to no request that is still being
+	// answered and is not cancelled when the frame that asked for it is done with.
+	handler.logs.AppendLog(context.Background(), domain.LogEntry{
+		DateTime: handler.clock.Now(),
+		Level:    domain.LogLevelInfo,
+		Source:   domain.LogSourceAudio,
+		Message:  fetch.LogMessage(),
+	})
 }
 
 // searchCalls answers a listener's history request with the page and with the criteria

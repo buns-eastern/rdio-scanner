@@ -2722,6 +2722,7 @@ rm -f ${basename}.*</code></pre>
       <tr><td><code>admin</code></td><td>Administration</td><td>The administrator account: a password changed or not changed, a user added or removed, a new signing secret, the administration interface's own connection — joined, ended, or presenting a session token this server did not issue — and a request from the administrator whose body the server could not read.</td></tr>
       <tr><td><code>mcp</code></td><td>Assistant surface</td><td>The Model Context Protocol endpoint, when it is enabled: a caller it would not let in, named by the address the request came from; a capability refusing a caller; a capability that changed the deployment; and the endpoint's own transport trouble. It files no entry for a read an assistant was entitled to, and no entry ever carries a credential.</td></tr>
       <tr><td><code>maintenance</code></td><td>Maintenance</td><td>What a maintenance run cleared from the deployment: the unit rows carrying their own radio number as their label, the tables the previous server left standing, and the archive that held what the migration could not carry. Each removal is one entry, and a run that cleared nothing files nothing.</td></tr>
+      <tr><td><code>audio</code></td><td>Audio fetches</td><td>Every recording fetched from the history: which call, its size, the address, and the access code.</td></tr>
       <tr><td><code>calls</code></td><td>Calls</td><td>A call an operator acted on, such as pinning one. The current server writes nothing under this name; on a database upgraded from the previous server it holds the entries that server wrote.</td></tr>
       <tr><td><code>legacy</code></td><td>From the previous server</td><td>Entries that arrived before this field existed, or from a server that does not write it.</td></tr>
     </tbody>
@@ -4708,6 +4709,7 @@ $ psql -h 10.0.0.5 -U rdio rdio_scanner &lt; /backup/rdio-scanner-2026-10-02.sql
       <tr><td><em>Administration</em></td><td><code>admin</code></td><td>The administrator account, the interface's sessions, and a save whose body the server could not read</td></tr>
       <tr><td><em>Assistant surface</em></td><td><code>mcp</code></td><td>The protocol endpoint: refusals, and what a tool changed</td></tr>
       <tr><td><em>Audio conversion</em></td><td><code>ffmpeg</code></td><td>The converter: what it was asked for, what it produced</td></tr>
+      <tr><td><em>Audio fetches</em></td><td><code>audio</code></td><td>Recordings fetched from the history</td></tr>
       <tr><td><em>Call ingest</em></td><td><code>ingest</code></td><td>The call being placed: the system, site, talkgroup, unit it resolved to</td></tr>
       <tr><td><em>Calls</em></td><td><code>calls</code></td><td>A call an operator acted on, on a database this server did not write</td></tr>
       <tr><td><em>Configuration</em></td><td><code>config</code></td><td>A configuration saved or refused, and a system, talkgroup, group, tag, or unit a recording created</td></tr>

@@ -64,6 +64,13 @@ const (
 	// person ran the switch — and a deployment cleared months ago is explained by these entries alone.
 	LogSourceMaintenance LogSource = "maintenance"
 
+	// LogSourceAudio names the recordings taken out of the call history: which call, how much of it
+	// was sent, the address that asked, and the access code it asked under. It is its own name and
+	// not the live feed's because the two answer different questions — who is connected, and who
+	// took what out of the history — and a history being pulled in bulk is found by filtering for
+	// this name alone.
+	LogSourceAudio LogSource = "audio"
+
 	// LogSourceCalls names the call repository of the server this one replaced. No writer here files under
 	// it: see backfillOnlyLogSources.
 	LogSourceCalls LogSource = "calls"
@@ -81,7 +88,7 @@ var writtenLogSources = []LogSource{
 	LogSourceServer, LogSourceConfig, LogSourceDirwatch, LogSourceDownstream, LogSourceDelayer,
 	LogSourceIngest, LogSourceLogin, LogSourceAccess, LogSourceLivefeed, LogSourceFFmpeg,
 	LogSourceUpload, LogSourcePrune, LogSourceLogs, LogSourceDatabase, LogSourceAdmin, LogSourceMcp,
-	LogSourceMaintenance,
+	LogSourceMaintenance, LogSourceAudio,
 }
 
 // backfillOnlyLogSources are vocabulary names no writer of this server
