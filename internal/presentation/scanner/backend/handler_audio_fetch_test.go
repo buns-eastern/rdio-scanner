@@ -16,7 +16,11 @@
 package backend
 
 import (
+	"encoding/base64"
 	"testing"
+	"time"
+
+	"github.com/gorilla/websocket"
 
 	"rdio-scanner/internal/domain"
 )
@@ -49,5 +53,64 @@ func TestAFetchOfOneCallIsFiledUnderAudio(t *testing.T) {
 
 	if f.loggedAs(domain.LogSourceLivefeed, "call 1 fetched") {
 		t.Errorf("the fetch was filed among the joins and departures, want it under its own part of the log view")
+	}
+}
+
+// A fetch over the limit the operator set is not answered, the access code's reached limit is
+// filed once, and a reconnection is the same account: the count belongs to the access code and
+// not to the connection.
+func TestAFetchOverTheLimitIsNotAnsweredAndAReconnectionIsTheSameAccount(t *testing.T) {
+	f := newBareFixture(t, restrictedSettings)
+
+	w := wiredTo(t, f)
+
+	scope, _ := domain.ParseAccessScope([]any{map[string]any{"id": float64(10001), "talkgroups": "*"}})
+
+	w.restrict(domain.Access{ID: 1, Code: "capture-limited", Ident: "Capture limited", Scope: scope})
+
+	f.fetches.SetLimits(domain.AudioFetchLimits{PerHour: 2})
+
+	unlock := func() *websocket.Conn {
+		conn := f.dialEndpoint(t)
+
+		f.send(t, conn, Message{Command: CommandAccessCode, Payload: base64.StdEncoding.EncodeToString([]byte("capture-limited"))})
+
+		if frame := f.expectOn(t, conn); frame.Command != CommandConfig {
+			t.Fatalf("the accepted code was answered with %v, want the configuration it allows", frame.Command)
+		}
+
+		return conn
+	}
+
+	conn := unlock()
+
+	for i := 0; i < 2; i++ {
+		f.send(t, conn, Message{Command: CommandCall, Payload: float64(1), Flag: "play"})
+
+		if frame := f.expectOn(t, conn); frame.Command != CommandCall {
+			t.Fatalf("fetch %d under the limit was answered with %v, want the call", i+1, frame.Command)
+		}
+	}
+
+	f.send(t, conn, Message{Command: CommandCall, Payload: float64(1), Flag: "play"})
+
+	if !f.quietOn(t, conn, 300*time.Millisecond) {
+		t.Fatal("a fetch over the limit was answered")
+	}
+
+	const want = "ident Capture limited reached its limit of 2 fetches in one hour, and more fetches are refused until it clears"
+
+	f.waitFor(t, func() bool { return f.loggedAt(domain.LogSourceAudio, domain.LogLevelWarn, want) }, "the reached limit to be filed")
+
+	again := unlock()
+
+	f.send(t, again, Message{Command: CommandCall, Payload: float64(1), Flag: "play"})
+
+	if !f.quietOn(t, again, 300*time.Millisecond) {
+		t.Error("a new connection under the same access code was answered with a call over the limit")
+	}
+
+	if filed := f.countLogged(want); filed != 1 {
+		t.Errorf("the reached limit was filed %d times, want once", filed)
 	}
 }

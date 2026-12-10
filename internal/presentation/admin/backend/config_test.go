@@ -102,6 +102,10 @@ type adminFixture struct {
 	// endpoints answer as a server keeping its recordings in the database.
 	audioStorage AudioStorage
 
+	// audioFetches is the ledger the audio-fetches endpoint answers with; unset, that endpoint
+	// answers as a server keeping no ledger.
+	audioFetches AudioFetches
+
 	routes http.Handler
 }
 
@@ -170,6 +174,7 @@ func (fixture *adminFixture) buildRoutes() http.Handler {
 		Version:              captureVersion,
 		Trusted:              trustedLocalhostProxy(),
 		AudioStorage:         fixture.audioStorage,
+		AudioFetches:         fixture.audioFetches,
 	}).Register(mux)
 
 	return mux

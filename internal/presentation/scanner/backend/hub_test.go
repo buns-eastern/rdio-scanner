@@ -813,6 +813,10 @@ type fixture struct {
 	// first connection dials.
 	endpoint func(http.ResponseWriter, *http.Request)
 
+	// fetches is the ledger a wired endpoint counts fetches in. It starts with no limits, as a
+	// server does.
+	fetches *domain.AudioFetchLedger
+
 	id     string
 	client *websocket.Conn
 }
@@ -867,6 +871,7 @@ func newBareFixtureLogging(t *testing.T, settings Settings, logs recordedLogs) *
 		dispatch: dispatch,
 		logs:     logs,
 		settings: current,
+		fetches:  domain.NewAudioFetchLedger(),
 	}
 
 	f.hub = NewHub(current, changes, logs, fakes.NewClock(hubClockTime))

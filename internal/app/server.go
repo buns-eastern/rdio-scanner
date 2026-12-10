@@ -79,6 +79,13 @@ type Server struct {
 	// night, when the operator turns it on; nil when the recordings stay in the database.
 	audioStorage *persistence.AudioStorage
 
+	// audioFetches counts the recordings each access code takes out of the call history, and
+	// refuses the ones over the limits the operator set. Both ways to a recording count in it.
+	audioFetches *domain.AudioFetchLedger
+
+	// audioFetchLimits is the options row the ledger's limits are saved to.
+	audioFetchLimits *persistence.AudioFetchLimits
+
 	// liveListeners writes the listeners the hub holds to the database every few seconds, for
 	// status pages outside the server.
 	liveListeners *persistence.LiveListeners
@@ -341,6 +348,22 @@ func (s *Server) wire(migrationLines []domain.LogEntry) error {
 		})
 	}
 
+	// The fetch ledger starts empty and with the limits the operator last saved. Limits that
+	// cannot be read leave it with none, which refuses nothing, and the log says so.
+	s.audioFetches = domain.NewAudioFetchLedger()
+	s.audioFetchLimits = persistence.NewAudioFetchLimits(s.db, s.dialect)
+
+	if saved, err := s.audioFetchLimits.Read(ctx); err != nil {
+		_ = logs.AppendLog(ctx, domain.LogEntry{
+			DateTime: s.clock.Now(),
+			Level:    domain.LogLevelWarn,
+			Source:   domain.LogSourceAudio,
+			Message:  fmt.Sprintf("the fetch limits could not be read, so none are applied: %v", err),
+		})
+	} else {
+		s.audioFetches.SetLimits(saved)
+	}
+
 	if s.audio != nil {
 		storageLog := func(warn bool, message string) {
 			level := domain.LogLevelInfo
@@ -563,6 +586,7 @@ func (s *Server) wire(migrationLines []domain.LogEntry) error {
 		Trusted: s.trusted,
 
 		AudioStorage: s.adminAudioStorage(),
+		AudioFetches: adminAudioFetches{ledger: s.audioFetches, saved: s.audioFetchLimits, clock: s.clock},
 	})
 
 	uploads := upload.New(upload.Deps{
@@ -585,6 +609,7 @@ func (s *Server) wire(migrationLines []domain.LogEntry) error {
 		Settings: s.settings,
 		Version:  s.config.Version,
 		Trusted:  s.trusted,
+		Fetches:  s.audioFetches,
 	})
 
 	// The access-code resolver is built once for the whole listener. Its guess budget
@@ -637,6 +662,7 @@ func (s *Server) wire(migrationLines []domain.LogEntry) error {
 		Search:  application.NewSearchCallsQueryHandler(calls, systems, groups, tags),
 		Session: application.NewCheckAdminSessionHandler(tokensAdapter),
 		Trusted: s.trusted,
+		Fetches: s.audioFetches,
 	})
 
 	callsAPI.Register(mux)

@@ -92,6 +92,10 @@ type AdminDeps struct {
 	// AudioStorage is where recordings are kept: the newest days on the local disk, the
 	// rest in a cloud bucket. Nil when the recordings are kept in the database.
 	AudioStorage AudioStorage
+
+	// AudioFetches is the ledger of recordings taken out of the call history and the limits each
+	// access code is held to. Nil when the server keeps no ledger.
+	AudioFetches AudioFetches
 }
 
 // Admin is the administrator's own surface: the endpoints an administrator's page and
@@ -127,6 +131,7 @@ type Admin struct {
 	trusted *httpaddr.Trusted
 
 	audioStorage AudioStorage
+	audioFetches AudioFetches
 }
 
 // NewAdmin builds the administrator surface from the use cases it answers with.
@@ -152,6 +157,7 @@ func NewAdmin(deps AdminDeps) *Admin {
 		clock:                deps.Clock,
 		trusted:              deps.Trusted,
 		audioStorage:         deps.AudioStorage,
+		audioFetches:         deps.AudioFetches,
 	}
 }
 
@@ -164,6 +170,7 @@ func (admin *Admin) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/admin/alerts", admin.Alerts)
 	mux.HandleFunc("/api/admin/audio-storage", admin.AudioStorageSettingsEndpoint)
 	mux.HandleFunc("/api/admin/audio-storage/test", admin.AudioStorageTestEndpoint)
+	mux.HandleFunc("/api/admin/audio-fetches", admin.AudioFetchesEndpoint)
 	mux.HandleFunc("/api/admin/config", admin.Config)
 	mux.HandleFunc("/api/admin/config/", admin.Section)
 

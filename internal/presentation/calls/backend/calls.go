@@ -63,6 +63,12 @@ type CallsDeps struct {
 	// Trusted names the proxies whose forwarding header this server honors, so the address the
 	// guess budget is keyed on is the address the operator means.
 	Trusted *httpaddr.Trusted
+
+	// Fetches counts the recordings each access code takes out of the call history, and refuses
+	// the ones over the limits the operator set. It is the same ledger the listener's own
+	// connection counts in, so the two ways in share one account. Nil counts nothing and refuses
+	// nothing.
+	Fetches *domain.AudioFetchLedger
 }
 
 // Calls is the call history surface.
@@ -74,6 +80,7 @@ type Calls struct {
 	logs    ports.LogRepository
 	clock   ports.Clock
 	trusted *httpaddr.Trusted
+	fetches *domain.AudioFetchLedger
 }
 
 // NewCalls builds the surface from the use cases it answers with.
@@ -86,6 +93,7 @@ func NewCalls(deps CallsDeps) *Calls {
 		logs:    deps.Logs,
 		clock:   deps.Clock,
 		trusted: deps.Trusted,
+		fetches: deps.Fetches,
 	}
 }
 
@@ -184,6 +192,28 @@ func (calls *Calls) Audio(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The fetch is counted against the caller's access code before the recording is read: a
+	// fetch over a limit costs the server nothing. A HEAD request carries no recording and is
+	// not a fetch.
+	account, counting := uint64(0), calls.fetches != nil && r.Method == http.MethodGet
+
+	if counting {
+		ident := ""
+
+		if who.Scoped {
+			account, ident = who.Access.ID, who.Access.Ident
+		}
+
+		refusal, allowed := calls.fetches.Take(account, ident, calls.clock.Now())
+		if !allowed {
+			calls.reportRefusal(refusal)
+
+			w.WriteHeader(http.StatusTooManyRequests)
+
+			return
+		}
+	}
+
 	call, ok := calls.callInScope(w, r, who)
 	if !ok {
 		return
@@ -199,7 +229,27 @@ func (calls *Calls) Audio(w http.ResponseWriter, r *http.Request) {
 
 	http.ServeContent(counted, r, call.AudioFilename, call.Timestamp, bytes.NewReader(call.Audio))
 
+	if counting {
+		calls.fetches.Sent(account, counted.sent, calls.clock.Now())
+	}
+
 	calls.reportFetch(r, who, call, counted.sent)
+}
+
+// reportRefusal files a limit an access code reached. The request that found the limit reached
+// files the entry; the ones refused after it file nothing, so a client that keeps asking leaves
+// one entry and not one for every request.
+func (calls *Calls) reportRefusal(refusal domain.AudioFetchRefusal) {
+	if calls.logs == nil || !refusal.Announce {
+		return
+	}
+
+	_ = calls.logs.AppendLog(context.Background(), domain.LogEntry{
+		DateTime: calls.clock.Now(),
+		Level:    domain.LogLevelWarn,
+		Source:   domain.LogSourceAudio,
+		Message:  refusal.LogMessage(),
+	})
 }
 
 // countingWriter counts the bytes of a recording that were written to the caller, which is what

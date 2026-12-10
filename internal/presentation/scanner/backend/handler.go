@@ -74,6 +74,11 @@ type Deps struct {
 	// Trusted is the proxy list the operator named: the connections whose forwarding header the endpoint
 	// honors when it names a listener — the same list the access warnings are keyed on.
 	Trusted *httpaddr.Trusted
+
+	// Fetches counts the recordings each access code takes out of the call history, and refuses the
+	// ones over the limits the operator set. It is the same ledger the call history's HTTP surface
+	// counts in, so the two ways in share one account. Nil counts nothing and refuses nothing.
+	Fetches *domain.AudioFetchLedger
 }
 
 // Handler is the listener endpoint: it takes over an upgraded connection, hands each
@@ -92,6 +97,7 @@ type Handler struct {
 	settings ServerSettings
 	version  string
 	trusted  *httpaddr.Trusted
+	fetches  *domain.AudioFetchLedger
 }
 
 var _ http.Handler = (*Handler)(nil)
@@ -111,6 +117,7 @@ func NewHandler(deps Deps) *Handler {
 		settings: deps.Settings,
 		version:  deps.Version,
 		trusted:  deps.Trusted,
+		fetches:  deps.Fetches,
 	}
 }
 
@@ -237,6 +244,13 @@ func (handler *Handler) fetchCall(ctx context.Context, clientID string, frame Me
 		id = uint64(n)
 	}
 
+	// The fetch is counted against the listener's access code before the recording is read: a
+	// fetch over a limit costs the server nothing, and is not answered.
+	account, allowed := handler.takeFetch(clientID)
+	if !allowed {
+		return nil
+	}
+
 	call, err := handler.call.Handle(ctx, application.GetCallByIdQuery{ID: id})
 	if err != nil {
 		return err
@@ -255,9 +269,45 @@ func (handler *Handler) fetchCall(ctx context.Context, clientID string, frame Me
 		Flag:    frame.Flag,
 	})
 
+	if handler.fetches != nil {
+		handler.fetches.Sent(account, int64(len(call.Audio)), handler.clock.Now())
+	}
+
 	handler.logFetch(clientID, call, frame.Flag)
 
 	return nil
+}
+
+// takeFetch counts one fetch against the access code a listener unlocked, and answers the
+// account it was counted in and whether the recording may be sent. A listener on a server that
+// asks nobody for a code has no account and is never refused. The request that finds a limit
+// reached files the entry about it; the ones refused after it file nothing.
+func (handler *Handler) takeFetch(clientID string) (uint64, bool) {
+	if handler.fetches == nil {
+		return 0, true
+	}
+
+	account, ident := uint64(0), ""
+
+	if access, ok := handler.hub.AccessOf(clientID); ok {
+		account, ident = access.ID, access.Ident
+	}
+
+	refusal, allowed := handler.fetches.Take(account, ident, handler.clock.Now())
+	if allowed {
+		return account, true
+	}
+
+	if refusal.Announce && handler.logs != nil {
+		handler.logs.AppendLog(context.Background(), domain.LogEntry{
+			DateTime: handler.clock.Now(),
+			Level:    domain.LogLevelWarn,
+			Source:   domain.LogSourceAudio,
+			Message:  refusal.LogMessage(),
+		})
+	}
+
+	return account, false
 }
 
 // logFetch files one recording a listener took out of the call history: the call, how much was

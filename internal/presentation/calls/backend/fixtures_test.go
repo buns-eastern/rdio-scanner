@@ -62,6 +62,9 @@ type callsFixture struct {
 	tokens   *fakes.Tokens
 	clock    *fakes.Clock
 
+	// fetches is the ledger the audio endpoint counts in. It starts with no limits, as a server does.
+	fetches *domain.AudioFetchLedger
+
 	routes http.Handler
 }
 
@@ -77,6 +80,7 @@ func newCallsFixture(t *testing.T) *callsFixture {
 		logs:     &fakes.Logs{},
 		tokens:   fakes.NewTokens(),
 		clock:    fakes.NewClock(fixtureTime),
+		fetches:  domain.NewAudioFetchLedger(),
 	}
 
 	// The administrator is already logged in: the call history endpoints accept an open
@@ -108,6 +112,7 @@ func (fixture *callsFixture) buildRoutes() http.Handler {
 		Search:  application.NewSearchCallsQueryHandler(fixture.calls, fixture.systems, fixture.groups, fixture.tags),
 		Session: application.NewCheckAdminSessionHandler(fixture.tokens),
 		Trusted: trustedLocalhostProxy(),
+		Fetches: fixture.fetches,
 	}).Register(mux)
 
 	return mux

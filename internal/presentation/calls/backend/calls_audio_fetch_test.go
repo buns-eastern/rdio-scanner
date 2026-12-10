@@ -117,3 +117,82 @@ func TestAudioEndpointFilesNothingForARecordingThatDidNotLeave(t *testing.T) {
 		t.Errorf("a recording that was never sent was filed as a fetch: %v", got)
 	}
 }
+
+// A recording over the limit the operator set is refused before it is read, the refusal is the
+// answer a client is given for asking too often, and the entry about it is filed once however
+// long the client keeps asking.
+func TestAudioEndpointRefusesAFetchOverTheLimitAndFilesItOnce(t *testing.T) {
+	fixture := newCallsFixture(t)
+
+	fixture.seedAccessList(t, wildcardScope())
+
+	fixture.fetches.SetLimits(domain.AudioFetchLimits{PerMinute: 2})
+
+	for i := 0; i < 2; i++ {
+		if rec := fixture.serve(callsRequest{method: http.MethodGet, path: "/api/calls/1/audio", code: listenerCode}); rec.Code != http.StatusOK {
+			t.Fatalf("fetch %d under the limit = %d, want the recording", i+1, rec.Code)
+		}
+	}
+
+	for i := 0; i < 5; i++ {
+		rec := fixture.serve(callsRequest{method: http.MethodGet, path: "/api/calls/1/audio", code: listenerCode})
+
+		if rec.Code != http.StatusTooManyRequests {
+			t.Fatalf("fetch %d over the limit = %d, want %d", i+1, rec.Code, http.StatusTooManyRequests)
+		}
+
+		if rec.Body.Len() != 0 {
+			t.Errorf("the refusal carried %d bytes, want none of the recording", rec.Body.Len())
+		}
+	}
+
+	const want = "ident " + listenerIdent + " reached its limit of 2 fetches in one minute, and more fetches are refused until it clears"
+
+	filed := 0
+
+	for _, entry := range fixture.logs.Recorded() {
+		if entry.Source == domain.LogSourceAudio && entry.Message == want {
+			filed++
+
+			if entry.Level != domain.LogLevelWarn {
+				t.Errorf("the reached limit was filed at %q, want it filed as a warning", entry.Level)
+			}
+		}
+	}
+
+	if filed != 1 {
+		t.Errorf("the reached limit was filed %d times, want once: %v", filed, audioEntries(fixture))
+	}
+
+	// The administrator carries no access code and is not held to a listener's limit.
+	if rec := fixture.serve(callsRequest{method: http.MethodGet, path: "/api/calls/1/audio", token: adminToken}); rec.Code != http.StatusOK {
+		t.Errorf("the administrator's fetch = %d, want the recording whatever a listener has taken", rec.Code)
+	}
+
+	// A HEAD request carries no recording, and is neither counted nor refused.
+	if rec := fixture.serve(callsRequest{method: http.MethodHead, path: "/api/calls/1/audio", code: listenerCode}); rec.Code != http.StatusOK {
+		t.Errorf("HEAD over the limit = %d, want %d", rec.Code, http.StatusOK)
+	}
+}
+
+// What leaves through this surface is counted in the ledger the listener's own connection counts
+// in: the access code's fetches and how much they carried.
+func TestAudioEndpointCountsWhatItSendsInTheLedger(t *testing.T) {
+	fixture := newCallsFixture(t)
+
+	fixture.seedAccessList(t, wildcardScope())
+
+	for i := 0; i < 3; i++ {
+		fixture.serve(callsRequest{method: http.MethodGet, path: "/api/calls/1/audio", code: listenerCode})
+	}
+
+	stats := fixture.fetches.Stats(fixture.clock.Now())
+
+	if stats.LastDay != 3 || len(stats.Busiest) != 1 {
+		t.Fatalf("the ledger holds %+v, want three fetches under one access code", stats)
+	}
+
+	if got := stats.Busiest[0]; got.Ident != listenerIdent || got.Fetches != 3 || got.Bytes != int64(3*len("audio-bytes-of-fire-1.mp3")) {
+		t.Errorf("the ledger's account is %+v, want %s with 3 fetches of the stored recording", got, listenerIdent)
+	}
+}

@@ -605,6 +605,7 @@ func wiredTo(t *testing.T, f *fixture) *wiring {
 		Settings: f.settings,
 		Version:  "8.0.0",
 		Trusted:  trustedLocalhostProxy(),
+		Fetches:  f.fetches,
 	})
 
 	// A session on a whole server needs a longer window than the hub tests': these tests
