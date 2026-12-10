@@ -37,6 +37,7 @@ const SECTIONS = [
   { name: 'access', label: 'Access' },
   { name: 'options', label: 'Options' },
   { name: 'audiostorage', label: 'Audio storage' },
+  { name: 'audiofetches', label: 'Audio fetches' },
   { name: 'logs', label: 'Logs' },
   { name: 'tools', label: 'Tools' },
   { name: 'openapi', label: 'OpenAPI' },

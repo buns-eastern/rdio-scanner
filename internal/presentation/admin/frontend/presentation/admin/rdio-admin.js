@@ -20,6 +20,7 @@ import './rdio-admin-tags.js';
 import './rdio-admin-tools.js';
 import './rdio-admin-units.js';
 import './rdio-admin-audiostorage.js';
+import './rdio-admin-audiofetches.js';
 
 // keep SECTIONS in this order: the navigation is ordered by admin work flow, not
 // labels.
@@ -37,6 +38,7 @@ const SECTIONS = [
   { name: 'access', label: 'Access', icon: 'vpn_key' },
   { name: 'options', label: 'Options', icon: 'tune' },
   { name: 'audiostorage', label: 'Audio storage', icon: 'cloud' },
+  { name: 'audiofetches', label: 'Audio fetches', icon: 'download' },
   { name: 'logs', label: 'Logs', icon: 'article' },
   { name: 'tools', label: 'Tools', icon: 'build' },
   { name: 'openapi', label: 'OpenAPI', icon: 'api' },

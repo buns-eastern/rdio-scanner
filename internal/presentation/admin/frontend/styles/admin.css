@@ -1649,3 +1649,39 @@ rdio-admin .rdio-admin-card.audio-storage .audio-storage-note {
   margin: var(--rdio-space-3) 0;
   padding: 6px 0 6px var(--rdio-space-3);
 }
+
+/* The audio fetches section borrows the audio storage section's tiles, suffixed fields and
+   note, and adds what it has of its own: two headings and the table of the busiest codes. */
+rdio-admin .rdio-admin-card.audio-fetches .audio-fetches-heading {
+  font-size: 14px;
+  font-weight: 500;
+  margin: var(--rdio-space-4) 0 var(--rdio-space-2);
+}
+
+rdio-admin .rdio-admin-card.audio-fetches .audio-fetches-busiest {
+  overflow-x: auto;
+}
+
+rdio-admin .rdio-admin-card.audio-fetches table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+rdio-admin .rdio-admin-card.audio-fetches th,
+rdio-admin .rdio-admin-card.audio-fetches td {
+  border-bottom: 1px solid var(--rdio-border);
+  font-size: 14px;
+  padding: var(--rdio-space-2) var(--rdio-space-3);
+  text-align: left;
+}
+
+rdio-admin .rdio-admin-card.audio-fetches th {
+  font-weight: 500;
+  opacity: 0.8;
+}
+
+rdio-admin .rdio-admin-card.audio-fetches th.number,
+rdio-admin .rdio-admin-card.audio-fetches td.number {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}

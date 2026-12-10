@@ -1473,6 +1473,7 @@ bcrypt_cost = 12</code></pre>
       <tr><td>Access</td><td>Listener access codes: who may listen, to which systems and talkgroups, until when.</td><td><a href="#ch-09-access-and-api-keys">9</a></td></tr>
       <tr><td>Options</td><td>The server's behaviour options.</td><td><a href="#ch-13-options">13</a></td></tr>
       <tr><td>Audio storage</td><td>Where recordings are kept: recent days on the local disk, older ones in a cloud bucket.</td><td><a href="#ch-13-options">13</a></td></tr>
+      <tr><td>Audio fetches</td><td>What each access code has fetched from the history, and the limits each one is held to.</td><td><a href="#ch-13-options">13</a></td></tr>
       <tr><td>Logs</td><td>The server's own log, filtered and paged.</td><td><a href="#ch-14-logs">14</a></td></tr>
       <tr><td>Tools</td><td>Export and import the configuration, import talkgroups and units from CSV, change the password.</td><td><a href="#ch-15-tools">15</a></td></tr>
       <tr><td>OpenAPI</td><td>Every endpoint the server answers, read from the contract the server publishes.</td><td><a href="#ch-16-rest-api">16</a></td></tr>
@@ -2635,6 +2636,25 @@ rm -f ${basename}.*</code></pre>
     later; the section and the Logs tab say why.
   </p>
 
+  <h3>Audio fetches</h3>
+
+  <p>
+    The <strong>Audio fetches</strong> section, just below Audio storage, shows
+    what each access code has fetched from the call history, and holds each one
+    to the limits you set. Only recordings fetched from the history are counted.
+    Calls sent to listeners live are not.
+  </p>
+
+  <p>
+    The three limits are the most recordings one access code can fetch in a
+    minute, in an hour, and in 24 hours. 0 means no limit, and a new server
+    starts with all three at 0. The count belongs to the access code: it is one
+    count across the listening page, the mobile apps, and the web API. A fetch
+    over a limit is refused and written to the log under Audio fetches. The
+    figures in the section start over when the server restarts; the log entries
+    stay.
+  </p>
+
   <h3>What is not in Options</h3>
 
   <p>
@@ -2722,7 +2742,7 @@ rm -f ${basename}.*</code></pre>
       <tr><td><code>admin</code></td><td>Administration</td><td>The administrator account: a password changed or not changed, a user added or removed, a new signing secret, the administration interface's own connection — joined, ended, or presenting a session token this server did not issue — and a request from the administrator whose body the server could not read.</td></tr>
       <tr><td><code>mcp</code></td><td>Assistant surface</td><td>The Model Context Protocol endpoint, when it is enabled: a caller it would not let in, named by the address the request came from; a capability refusing a caller; a capability that changed the deployment; and the endpoint's own transport trouble. It files no entry for a read an assistant was entitled to, and no entry ever carries a credential.</td></tr>
       <tr><td><code>maintenance</code></td><td>Maintenance</td><td>What a maintenance run cleared from the deployment: the unit rows carrying their own radio number as their label, the tables the previous server left standing, and the archive that held what the migration could not carry. Each removal is one entry, and a run that cleared nothing files nothing.</td></tr>
-      <tr><td><code>audio</code></td><td>Audio fetches</td><td>Every recording fetched from the history: which call, its size, the address, and the access code.</td></tr>
+      <tr><td><code>audio</code></td><td>Audio fetches</td><td>Every recording fetched from the history: which call, its size, the address, and the access code. Also when an access code reaches a fetch limit.</td></tr>
       <tr><td><code>calls</code></td><td>Calls</td><td>A call an operator acted on, such as pinning one. The current server writes nothing under this name; on a database upgraded from the previous server it holds the entries that server wrote.</td></tr>
       <tr><td><code>legacy</code></td><td>From the previous server</td><td>Entries that arrived before this field existed, or from a server that does not write it.</td></tr>
     </tbody>

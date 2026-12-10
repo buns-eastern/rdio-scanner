@@ -111,6 +111,15 @@ export function createAdminApi({ fetchImpl = globalThis.fetch, storage, onUnauth
       return request('POST', '/audio-storage/test', settings);
     },
 
+    // what each access code has fetched from the history, and the limits each is held to.
+    getAudioFetches() {
+      return request('GET', '/audio-fetches');
+    },
+
+    saveAudioFetches(limits) {
+      return request('PUT', '/audio-fetches', limits);
+    },
+
     changePassword(currentPassword, newPassword) {
       return request('POST', '/password', { currentPassword, newPassword });
     },
